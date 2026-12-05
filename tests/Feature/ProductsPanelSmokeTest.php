@@ -11,13 +11,19 @@ use function Pest\Laravel\get;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    actingAs(User::factory()->create());
+    actingAs(User::factory()->admin()->create());
 });
 
-it('allows authenticated users into the products panel', function () {
+it('allows admins into the products panel', function () {
     $user = User::query()->first();
 
     expect($user->canAccessPanel(filament()->getPanel('products')))->toBeTrue();
+});
+
+it('denies non-admin users access to the products panel', function () {
+    $user = User::factory()->create();
+
+    expect($user->canAccessPanel(filament()->getPanel('products')))->toBeFalse();
 });
 
 it('renders the products dashboard and every resource page', function () {

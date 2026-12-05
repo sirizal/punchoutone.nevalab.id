@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SharePunchOutContext;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,7 +13,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->web(append: [
+            SharePunchOutContext::class,
+        ]);
+
+        // Coupa posts cXML from its own servers, so these endpoints cannot
+        // carry a Laravel CSRF token.
+        $middleware->validateCsrfTokens(except: [
+            'punchout/setup',
+            'cxml/*',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

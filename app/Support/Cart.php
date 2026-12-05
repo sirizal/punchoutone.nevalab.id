@@ -11,18 +11,29 @@ class Cart
     protected const KEY = 'cart';
 
     /**
+     * Session key used while a Coupa PunchOut session is active. Keeping the
+     * carts separate guarantees public and PunchOut baskets never mix.
+     */
+    protected const PUNCHOUT_KEY = 'punchout_cart';
+
+    public static function key(): string
+    {
+        return Session::has('punchout_session_id') ? self::PUNCHOUT_KEY : self::KEY;
+    }
+
+    /**
      * @return array<int, int>
      */
     public static function raw(): array
     {
-        return Session::get(self::KEY, []);
+        return Session::get(self::key(), []);
     }
 
     public static function add(int $productId, int $quantity = 1): void
     {
         $cart = self::raw();
         $cart[$productId] = ($cart[$productId] ?? 0) + max(1, $quantity);
-        Session::put(self::KEY, $cart);
+        Session::put(self::key(), $cart);
     }
 
     public static function update(int $productId, int $quantity): void
@@ -35,19 +46,19 @@ class Cart
             $cart[$productId] = $quantity;
         }
 
-        Session::put(self::KEY, $cart);
+        Session::put(self::key(), $cart);
     }
 
     public static function remove(int $productId): void
     {
         $cart = self::raw();
         unset($cart[$productId]);
-        Session::put(self::KEY, $cart);
+        Session::put(self::key(), $cart);
     }
 
     public static function clear(): void
     {
-        Session::forget(self::KEY);
+        Session::forget(self::key());
     }
 
     public static function count(): int
@@ -72,6 +83,7 @@ class Cart
         }
 
         $products = Product::query()
+            ->with(['brand', 'unit', 'category.parent.parent.parent'])
             ->whereIn('id', array_keys($cart))
             ->get()
             ->keyBy('id');

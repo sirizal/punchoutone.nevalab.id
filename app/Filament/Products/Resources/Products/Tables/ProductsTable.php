@@ -3,30 +3,32 @@
 namespace App\Filament\Products\Resources\Products\Tables;
 
 use App\Enums\ProductStatus;
+use App\Models\Product;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class ProductsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('images'))
             ->columns([
-                ImageColumn::make('images.image_path')
+                ImageColumn::make('image_path')
                     ->label('Image')
                     ->disk('public')
                     ->circular()
-                    ->limit(1),
+                    ->getStateUsing(fn (Product $record): ?string => $record->images->first()?->image_path ?? $record->image_path),
                 TextColumn::make('name')
                     ->searchable()
                     ->sortable()
@@ -46,11 +48,6 @@ class ProductsTable
                     ->placeholder('—'),
                 TextColumn::make('unit.name')
                     ->label('Unit')
-                    ->toggleable(),
-                TextColumn::make('price')
-                    ->label('Cost')
-                    ->money('IDR')
-                    ->sortable()
                     ->toggleable(),
                 TextColumn::make('selling_price')
                     ->label('Selling price')
@@ -73,14 +70,6 @@ class ProductsTable
                         ProductStatus::Active => 'success',
                         ProductStatus::Inactive => 'danger',
                     }),
-                IconColumn::make('is_sellable')
-                    ->boolean()
-                    ->label('Sellable')
-                    ->toggleable(),
-                IconColumn::make('is_featured')
-                    ->boolean()
-                    ->label('Featured')
-                    ->toggleable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

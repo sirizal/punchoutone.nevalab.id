@@ -1,6 +1,12 @@
-# Karcher Catalog & Storefront
+# punchoutone.nevalab.id
 
-A Laravel 13 + Filament 5 application for managing a Karcher product catalog and serving the public storefront.
+Kärcher Coupa PunchOut catalog and storefront, built on Laravel 13 + Filament 5.
+
+This application manages a Karcher product catalog, serves the public storefront,
+and exposes the cXML endpoints ISS Indonesia's Coupa uses to launch PunchOut,
+send purchase orders, and receive order confirmations, ASNs, and invoices.
+See [COUPA_DEPLOYMENT.md](COUPA_DEPLOYMENT.md) for the integration deployment
+plan.
 
 ## What is included
 

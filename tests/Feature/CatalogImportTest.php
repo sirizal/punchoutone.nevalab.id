@@ -16,7 +16,7 @@ use function Pest\Laravel\actingAs;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    actingAs(User::factory()->create());
+    actingAs(User::factory()->admin()->create());
     filament()->setCurrentPanel('products');
 });
 

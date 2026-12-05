@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -18,7 +19,7 @@ use function Pest\Laravel\actingAs;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    actingAs(User::factory()->create());
+    actingAs(User::factory()->admin()->create());
     filament()->setCurrentPanel('products');
 });
 
@@ -27,6 +28,34 @@ it('renders the product list page', function () {
 
     Livewire::test(ListProducts::class)
         ->assertSuccessful();
+});
+
+it('shows the product main image in the table', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('products/imported.jpg', 'image');
+
+    $product = Product::factory()->create(['image_path' => 'products/imported.jpg']);
+
+    Livewire::test(ListProducts::class)
+        ->assertTableColumnStateSet('image_path', 'products/imported.jpg', $product);
+});
+
+it('prefers the first gallery image in the table', function () {
+    Storage::fake('public');
+
+    $product = Product::factory()->create(['image_path' => 'products/main.jpg']);
+    $product->images()->create(['image_path' => 'products/gallery.jpg', 'sort_order' => 0]);
+
+    Livewire::test(ListProducts::class)
+        ->assertTableColumnStateSet('image_path', 'products/gallery.jpg', $product->fresh());
+});
+
+it('hides cost, sellable and featured columns from the table', function () {
+    Livewire::test(ListProducts::class)
+        ->assertTableColumnExists('selling_price')
+        ->assertTableColumnDoesNotExist('price')
+        ->assertTableColumnDoesNotExist('is_sellable')
+        ->assertTableColumnDoesNotExist('is_featured');
 });
 
 it('can create a product', function () {

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Product;
 use App\Support\Cart;
+use App\Support\Coupa\PunchOutContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -23,6 +25,14 @@ class CartController extends Controller
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:9999'],
         ]);
+
+        $product = Product::query()->findOrFail((int) $data['product_id']);
+
+        if (app(PunchOutContext::class)->isActive() && ! $product->isPunchOutEligible()) {
+            return back()->withErrors([
+                'product_id' => 'Produk ini belum dapat dipesan melalui Coupa: '.$product->punchOutIneligibilityReason(),
+            ]);
+        }
 
         Cart::add((int) $data['product_id'], (int) ($data['quantity'] ?? 1));
 

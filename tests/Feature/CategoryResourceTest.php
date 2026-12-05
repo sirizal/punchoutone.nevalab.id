@@ -13,7 +13,7 @@ use function Pest\Laravel\actingAs;
 uses(RefreshDatabase::class);
 
 beforeEach(function () {
-    actingAs(User::factory()->create());
+    actingAs(User::factory()->admin()->create());
     filament()->setCurrentPanel('products');
 });
 
@@ -92,4 +92,38 @@ it('can update a category', function () {
         'id' => $category->id,
         'unspsc' => '27111506',
     ]);
+});
+
+it('updates the unspsc code for the selected category and all of its descendants', function () {
+    $root = Category::factory()->create(['name' => 'Root', 'code' => 'ROOT', 'unspsc' => '11111111']);
+    $child = Category::factory()->childOf($root)->create(['name' => 'Child', 'code' => 'CHILD', 'unspsc' => null]);
+    $grandchild = Category::factory()->childOf($child)->create(['name' => 'Grandchild', 'code' => 'GRAND', 'unspsc' => null]);
+    $sibling = Category::factory()->childOf($root)->create(['name' => 'Sibling', 'code' => 'SIB', 'unspsc' => null]);
+    $unrelated = Category::factory()->create(['name' => 'Unrelated', 'code' => 'OTHER', 'unspsc' => null]);
+
+    Livewire::test(ListCategories::class)
+        ->callAction('updateUnspsc', data: [
+            'category_id' => $child->id,
+            'unspsc' => '27111506',
+        ])
+        ->assertHasNoFormErrors()
+        ->assertNotified('UNSPSC code updated');
+
+    expect($child->refresh()->unspsc)->toBe('27111506')
+        ->and($grandchild->refresh()->unspsc)->toBe('27111506')
+        ->and($root->refresh()->unspsc)->toBe('11111111')
+        ->and($sibling->refresh()->unspsc)->toBeNull()
+        ->and($unrelated->refresh()->unspsc)->toBeNull();
+});
+
+it('requires a category and unspsc code when updating unspsc', function () {
+    Livewire::test(ListCategories::class)
+        ->callAction('updateUnspsc', data: [
+            'category_id' => null,
+            'unspsc' => null,
+        ])
+        ->assertHasFormErrors([
+            'category_id' => 'required',
+            'unspsc' => 'required',
+        ]);
 });

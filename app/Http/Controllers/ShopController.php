@@ -76,6 +76,27 @@ class ShopController extends Controller
 
     public function category(Category $category)
     {
+        $category->load([
+            'parent.parent',
+            'children' => fn ($query) => $query
+                ->where('is_active', true)
+                ->withCount(['products' => fn ($query) => $query->active()->sellable()])
+                ->orderBy('sort_order')
+                ->orderBy('name'),
+            'children.children' => fn ($query) => $query
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name'),
+        ]);
+
+        $ancestors = collect();
+        $ancestor = $category->parent;
+
+        while ($ancestor) {
+            $ancestors->prepend($ancestor);
+            $ancestor = $ancestor->parent;
+        }
+
         $categoryIds = $this->categoryAndDescendantIds($category);
 
         $products = Product::query()
@@ -87,7 +108,7 @@ class ShopController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        return view('shop.categories.show', compact('category', 'products'));
+        return view('shop.categories.show', compact('category', 'products', 'ancestors'));
     }
 
     public function search()

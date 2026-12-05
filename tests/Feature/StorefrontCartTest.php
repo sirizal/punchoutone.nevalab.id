@@ -22,7 +22,7 @@ beforeEach(function () {
 it('renders the add-to-cart form on the product page', function () {
     get('/products/demo-product')
         ->assertOk()
-        ->assertSee('Beli')
+        ->assertSee('Tambah ke Keranjang')
         ->assertSee('cart/add');
 });
 

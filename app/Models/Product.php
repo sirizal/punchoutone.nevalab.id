@@ -110,6 +110,69 @@ class Product extends Model
     }
 
     /**
+     * Resolve the UNSPSC classification from the product category, walking
+     * up the tree until a category defines one.
+     */
+    public function unspsc(): ?string
+    {
+        $category = $this->category;
+        $depth = 0;
+
+        while ($category !== null && $depth < 25) {
+            if (filled($category->unspsc)) {
+                return (string) $category->unspsc;
+            }
+
+            $category = $category->parent;
+            $depth++;
+        }
+
+        return null;
+    }
+
+    /**
+     * Determine whether the product can be exported to the Coupa PunchOut
+     * catalog. Zero stock is allowed (orders may be placed on backorder).
+     */
+    public function isPunchOutEligible(): bool
+    {
+        return $this->punchOutIneligibilityReason() === null;
+    }
+
+    /**
+     * Describe why the product cannot be exported to Coupa, or null when it
+     * is eligible.
+     */
+    public function punchOutIneligibilityReason(): ?string
+    {
+        if ($this->status !== ProductStatus::Active) {
+            return 'Status produk bukan Active.';
+        }
+
+        if (! $this->is_sellable) {
+            return 'Produk tidak dapat dijual (is_sellable = false).';
+        }
+
+        if ((float) $this->selling_price <= 0) {
+            return 'Harga jual belum tersedia.';
+        }
+
+        if ($this->unit === null) {
+            return 'Satuan (unit) belum diisi.';
+        }
+
+        if (blank($this->unit->cxml_uom) && ! array_key_exists(strtoupper((string) $this->unit->code), (array) config('coupa.uom', []))) {
+            return "Satuan {$this->unit->code} belum dipetakan ke cXML UOM.";
+        }
+
+        if (blank($this->unspsc())) {
+            return 'UNSPSC kategori belum diisi.';
+        }
+
+        return null;
+    }
+
+    /**
      * Scope a query to only include published products.
      */
     public function scopeActive(Builder $query): Builder
