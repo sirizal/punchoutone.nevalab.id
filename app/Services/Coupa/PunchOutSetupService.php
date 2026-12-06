@@ -49,7 +49,7 @@ final class PunchOutSetupService
             'operation' => $request->operation,
             'status' => PunchOutSessionStatus::Pending,
             'is_read_only' => $request->operation->isReadOnly(),
-            'deployment_mode' => $request->deploymentMode,
+            'deployment_mode' => $connection->environment->value,
             'payload_id' => $request->payloadId,
             'buyer_cookie' => $request->buyerCookie,
             'browser_form_post' => $request->browserFormPost,

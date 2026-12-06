@@ -21,7 +21,8 @@ final class CoupaConfirmationService
     {
         $order->loadMissing('lines');
 
-        $connection = $this->resolver->resolveOrFail($order->deployment_mode);
+        $connection = $order->connection
+            ?? $this->resolver->resolveOrFail($order->deployment_mode);
         $payload = ConfirmationRequestBuilder::build($connection, $order);
 
         $response = $this->client->post(

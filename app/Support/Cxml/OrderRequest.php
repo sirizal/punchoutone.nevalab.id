@@ -18,11 +18,12 @@ final class OrderRequest
      * @param  array<int, array<string, mixed>>  $lines
      * @param  array<string, mixed>  $shipTo
      * @param  array<string, mixed>  $billTo
+     * @param  array<string, string>  $headerExtrinsics
      */
     public function __construct(
         public readonly string $payloadId,
         public readonly string $timestamp,
-        public readonly string $deploymentMode,
+        public readonly ?string $deploymentMode,
         public readonly string $orderId,
         public readonly ?string $requisitionId,
         public readonly ?CarbonInterface $orderDate,
@@ -36,6 +37,12 @@ final class OrderRequest
         public readonly Credential $to,
         public readonly Credential $sender,
         public readonly ?string $sharedSecret,
+        public readonly ?int $paymentTermsDays,
+        public readonly ?float $shippingAmount,
+        public readonly ?string $endUserName,
+        public readonly ?string $endUserEmail,
+        public readonly array $headerExtrinsics,
+        public readonly ?string $customerReference,
     ) {}
 
     public static function fromDocument(DOMDocument $document): self
@@ -93,10 +100,16 @@ final class OrderRequest
                     ?? CxmlParser::string($document, 'UnitOfMeasure', $itemOut),
                 'unit_price' => (float) (CxmlParser::string($document, 'ItemDetail/UnitPrice/Money', $itemOut) ?? 0),
                 'unspsc' => CxmlParser::string($document, 'ItemDetail/Classification', $itemOut),
+                'requested_delivery_date' => self::date($itemOut->getAttribute('requestedDeliveryDate')),
+                'line_type' => self::extrinsic($document, 'LineType', $itemOut),
+                'external_reference' => self::extrinsic($document, 'external_order_reference', $itemOut),
+                'distribution' => self::distribution($document, $itemOut),
+                'charge_amount' => self::charge($document, $itemOut),
+                'manufacturer_part_id' => CxmlParser::string($document, 'ItemDetail/ManufacturerPartID', $itemOut),
+                'manufacturer_name' => CxmlParser::string($document, 'ItemDetail/ManufacturerName', $itemOut),
             ];
         }
 
-        $firstLine = $lines[0] ?? null;
         $firstItemOut = CxmlParser::nodes($document, 'ItemOut', $orderRequest)[0] ?? null;
 
         $currency = ($firstItemOut instanceof DOMNode
@@ -105,10 +118,14 @@ final class OrderRequest
             ?? CxmlParser::attribute($document, 'OrderRequestHeader/Total/Money', 'currency', $orderRequest)
             ?? (string) config('coupa.currency', 'IDR');
 
+        $headerExtrinsics = self::headerExtrinsics($document, $orderRequest);
+        $paymentTerm = CxmlParser::nodes($document, 'OrderRequestHeader/PaymentTerm', $orderRequest)[0] ?? null;
+        $endUser = CxmlParser::nodes($document, "OrderRequestHeader/Contact[@role='endUser']", $orderRequest)[0] ?? null;
+
         return new self(
             payloadId: $payloadId,
             timestamp: $timestamp,
-            deploymentMode: $request->getAttribute('deploymentMode') ?: 'production',
+            deploymentMode: $request->getAttribute('deploymentMode') ?: null,
             orderId: $orderId,
             requisitionId: $header->getAttribute('requisitionID') ?: null,
             orderDate: $orderDate,
@@ -122,7 +139,126 @@ final class OrderRequest
             to: self::credential($document, '/cXML/Header/To/Credential'),
             sender: self::credential($document, '/cXML/Header/Sender/Credential'),
             sharedSecret: CxmlParser::string($document, '/cXML/Header/Sender/Credential/SharedSecret'),
+            paymentTermsDays: $paymentTerm instanceof DOMElement
+                && $paymentTerm->getAttribute('payInNumberOfDays') !== ''
+                    ? (int) $paymentTerm->getAttribute('payInNumberOfDays')
+                    : null,
+            shippingAmount: self::money($document, 'OrderRequestHeader/Shipping/Money', $orderRequest),
+            endUserName: $endUser instanceof DOMNode
+                ? CxmlParser::string($document, 'Name', $endUser)
+                : null,
+            endUserEmail: $endUser instanceof DOMNode
+                ? CxmlParser::string($document, 'Email', $endUser)
+                : null,
+            headerExtrinsics: $headerExtrinsics,
+            customerReference: self::nullable($headerExtrinsics['supplierklantreference'] ?? null),
         );
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function headerExtrinsics(DOMDocument $document, DOMNode $orderRequest): array
+    {
+        $extrinsics = [];
+
+        foreach (CxmlParser::nodes($document, 'OrderRequestHeader/Extrinsic', $orderRequest) as $extrinsic) {
+            if (! $extrinsic instanceof DOMElement) {
+                continue;
+            }
+
+            $name = trim($extrinsic->getAttribute('name'));
+
+            if ($name === '') {
+                continue;
+            }
+
+            $extrinsics[$name] = trim((string) $extrinsic->nodeValue);
+        }
+
+        return $extrinsics;
+    }
+
+    private static function extrinsic(DOMDocument $document, string $name, DOMNode $itemOut): ?string
+    {
+        $node = CxmlParser::nodes(
+            $document,
+            "ItemDetail/Extrinsic[@name='{$name}']",
+            $itemOut,
+        )[0] ?? null;
+
+        if (! $node instanceof DOMNode) {
+            return null;
+        }
+
+        return self::nullable(trim((string) $node->nodeValue));
+    }
+
+    /**
+     * @return array{accounting_name: ?string, segments: array<int, array{type: ?string, id: ?string, description: ?string}>}
+     */
+    private static function distribution(DOMDocument $document, DOMNode $itemOut): array
+    {
+        $accounting = CxmlParser::nodes($document, 'Distribution/Accounting', $itemOut)[0] ?? null;
+
+        if (! $accounting instanceof DOMElement) {
+            return [];
+        }
+
+        $segments = [];
+
+        foreach (CxmlParser::nodes($document, 'Segment', $accounting) as $segment) {
+            if (! $segment instanceof DOMElement) {
+                continue;
+            }
+
+            $segments[] = [
+                'type' => self::nullable($segment->getAttribute('type')),
+                'id' => self::nullable($segment->getAttribute('id')),
+                'description' => self::nullable($segment->getAttribute('description')),
+            ];
+        }
+
+        return [
+            'accounting_name' => self::nullable($accounting->getAttribute('name')),
+            'segments' => $segments,
+        ];
+    }
+
+    private static function charge(DOMDocument $document, DOMNode $itemOut): ?float
+    {
+        $money = self::money($document, 'Distribution/Charge/Money', $itemOut);
+
+        return $money;
+    }
+
+    private static function money(DOMDocument $document, string $expression, DOMNode $context): ?float
+    {
+        $value = CxmlParser::string($document, $expression, $context);
+
+        return $value === null ? null : (float) $value;
+    }
+
+    private static function date(?string $value): ?CarbonInterface
+    {
+        $value = trim((string) $value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private static function nullable(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
     }
 
     private static function credential(DOMDocument $document, string $expression): Credential

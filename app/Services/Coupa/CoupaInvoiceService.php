@@ -78,7 +78,8 @@ final class CoupaInvoiceService
     {
         $invoice->loadMissing(['order', 'lines.orderLine']);
 
-        $connection = $this->resolver->resolveOrFail($invoice->order->deployment_mode);
+        $connection = $invoice->order->connection
+            ?? $this->resolver->resolveOrFail($invoice->order->deployment_mode);
         $payload = InvoiceDetailRequestBuilder::build($connection, $invoice);
 
         $invoice->forceFill([

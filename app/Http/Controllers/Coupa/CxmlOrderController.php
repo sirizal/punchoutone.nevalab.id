@@ -36,7 +36,8 @@ final class CxmlOrderController extends Controller
 
             $order = $this->orders->ingest($document, $raw);
 
-            $connection = $order->session?->connection
+            $connection = $order->connection
+                ?? $order->session?->connection
                 ?? $this->resolver->resolveOrFail($order->deployment_mode);
 
             $this->recorder->inbound(

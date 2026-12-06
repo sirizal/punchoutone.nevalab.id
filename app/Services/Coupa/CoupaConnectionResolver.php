@@ -4,6 +4,7 @@ namespace App\Services\Coupa;
 
 use App\Models\PunchoutConnection;
 use App\Support\Cxml\Credential;
+use Illuminate\Support\Collection;
 use RuntimeException;
 
 final class CoupaConnectionResolver
@@ -12,24 +13,17 @@ final class CoupaConnectionResolver
      * Resolve the active connection for a deployment mode. When From/To
      * credentials are supplied, only a connection with matching buyer and
      * supplier identities is accepted.
+     *
+     * cXML makes `deploymentMode` optional and Coupa sometimes omits it, so
+     * the mode is only used to narrow candidates when it is present. The
+     * credentials are the authoritative discriminator.
      */
     public function resolve(
-        string $deploymentMode,
+        ?string $deploymentMode = null,
         ?Credential $from = null,
         ?Credential $to = null,
     ): ?PunchoutConnection {
-        $candidates = PunchoutConnection::query()
-            ->active()
-            ->where('environment', $deploymentMode)
-            ->latest('id')
-            ->get();
-
-        if ($candidates->isEmpty()) {
-            $candidates = PunchoutConnection::query()
-                ->active()
-                ->latest('id')
-                ->get();
-        }
+        $candidates = $this->candidates($deploymentMode);
 
         if ($candidates->isEmpty()) {
             return null;
@@ -54,5 +48,21 @@ final class CoupaConnectionResolver
         }
 
         return $connection;
+    }
+
+    /**
+     * @return Collection<int, PunchoutConnection>
+     */
+    private function candidates(?string $deploymentMode): Collection
+    {
+        $query = PunchoutConnection::query()->active()->latest('id');
+
+        if (blank($deploymentMode)) {
+            return $query->get();
+        }
+
+        $preferred = (clone $query)->where('environment', $deploymentMode)->get();
+
+        return $preferred->isNotEmpty() ? $preferred : $query->get();
     }
 }

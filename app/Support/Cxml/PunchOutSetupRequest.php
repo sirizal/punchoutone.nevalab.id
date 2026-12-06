@@ -21,7 +21,7 @@ final class PunchOutSetupRequest
     public function __construct(
         public readonly string $payloadId,
         public readonly string $timestamp,
-        public readonly string $deploymentMode,
+        public readonly ?string $deploymentMode,
         public readonly PunchOutOperation $operation,
         public readonly string $buyerCookie,
         public readonly ?string $browserFormPost,
@@ -107,7 +107,7 @@ final class PunchOutSetupRequest
         return new self(
             payloadId: $payloadId,
             timestamp: $timestamp,
-            deploymentMode: $request->getAttribute('deploymentMode') ?: 'production',
+            deploymentMode: $request->getAttribute('deploymentMode') ?: null,
             operation: $operation,
             buyerCookie: CxmlParser::string($document, 'BuyerCookie', $setup) ?? '',
             browserFormPost: CxmlParser::string($document, 'BrowserFormPost/URL', $setup),

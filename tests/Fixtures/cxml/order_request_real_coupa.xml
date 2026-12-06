@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE cXML SYSTEM "http://xml.cxml.org/schemas/cXML/1.2.014/cXML.dtd">
+<cXML xml:lang="en-US" payloadID="1796121414.1322600@issworld-dev.coupahost.com" timestamp="2026-12-01T11:36:54+01:00">
+  <Header>
+    <From>
+      <Credential domain="ISS_ID">
+        <Identity>DUNS</Identity>
+      </Credential>
+    </From>
+    <To>
+      <Credential domain="KARCHER_ID">
+        <Identity>DUNS</Identity>
+      </Credential>
+    </To>
+    <Sender>
+      <Credential domain="ISS_ID">
+        <Identity>DUNS</Identity>
+        <SharedSecret>local-test-secret</SharedSecret>
+      </Credential>
+      <UserAgent>Coupa Procurement 1.0</UserAgent>
+    </Sender>
+  </Header>
+  <Request>
+    <OrderRequest>
+      <OrderRequestHeader orderID="ID0001322600" orderDate="2026-12-01T11:36:54+01:00" type="new">
+        <Total>
+          <Money currency="IDR">6000000.0</Money>
+        </Total>
+        <ShipTo>
+          <Address isoCountryCode="ID" addressID="CU0032_S0007">
+            <Name xml:lang="en">PT. ISS INDONESIA</Name>
+            <PostalAddress name="default">
+              <DeliverTo>END USER 1</DeliverTo>
+              <Street>AJINOMOTO AI Karawang_Cleaning</Street>
+              <Street>Jl. Harapan Raya, Blok JJ No. 1, Sirnabaya, Telukjambe Timur, Sirnabaya, Telukjambe</Street>
+              <City>Karawang</City>
+              <State/>
+              <PostalCode>41361</PostalCode>
+              <Country isoCountryCode="ID">Indonesia</Country>
+            </PostalAddress>
+            <Email name="default">P2PGlobalSupport+ID_5@group.issworld.com</Email>
+          </Address>
+        </ShipTo>
+        <BillTo>
+          <Address isoCountryCode="ID" addressID="530273">
+            <Name xml:lang="en">PT. ISS INDONESIA</Name>
+            <PostalAddress name="default">
+              <DeliverTo>P2PGlobalSupport+ID@group.issworld.com</DeliverTo>
+              <Street>Jl Jendral Sudirman Blok J No. 3 Bintaro Jaya Sektor 9</Street>
+              <Street>Pondok Pucung</Street>
+              <Street>Pondok Aren</Street>
+              <City>Tangerang Selatan</City>
+              <State>BT</State>
+              <PostalCode>15229</PostalCode>
+              <Country isoCountryCode="ID">Indonesia</Country>
+            </PostalAddress>
+          </Address>
+        </BillTo>
+        <Shipping>
+          <Money currency="IDR">0.0</Money>
+          <Description xml:lang="en-US"/>
+        </Shipping>
+        <PaymentTerm payInNumberOfDays="45"/>
+        <Contact role="endUser">
+          <Name xml:lang="en">END USER 1</Name>
+          <Email name="default">P2PGlobalSupport+ID_5@group.issworld.com</Email>
+        </Contact>
+        <Extrinsic name="supplierklantreference"/>
+      </OrderRequestHeader>
+      <ItemOut quantity="1" lineNumber="1" requestedDeliveryDate="2026-12-31">
+        <ItemID>
+          <SupplierPartID>hd-5-11-p-15209600</SupplierPartID>
+        </ItemID>
+        <ItemDetail>
+          <UnitPrice>
+            <Money currency="IDR">6000000.0</Money>
+          </UnitPrice>
+          <Description xml:lang="en">High-pressure cleaner HD 5/11 P</Description>
+          <UnitOfMeasure>PCS</UnitOfMeasure>
+          <Classification domain="UNSPSC">47121805</Classification>
+          <ManufacturerPartID/>
+          <ManufacturerName xml:lang="en"/>
+          <Extrinsic name="external_order_reference"/>
+          <Extrinsic name="LineType">Quantity</Extrinsic>
+        </ItemDetail>
+        <Distribution>
+          <Accounting name="ISS-00027_ALFA LAVAL INDONESIA, PT-S0001_ALFA LAVAL BANJARMASIN-400_Support Services-Yes-R0003_ALFA LAVAL BANJARMASIN (OS)-Laundry Chemicals-N.A.-Chemicals">
+            <Segment type="Job" id="ISS-00027" description="1"/>
+            <Segment type="Site / Location" id="S0001" description="2"/>
+            <Segment type="Service Type" id="400" description="3"/>
+            <Segment type="Chargeable" id="Yes" description="4"/>
+            <Segment type="Task" id="R0003" description="5"/>
+            <Segment type="Commodity" id="0101010501" description="6"/>
+            <Segment type="Resource" id="0" description="7"/>
+            <Segment type="GL" id="1200500" description="8"/>
+          </Accounting>
+          <Charge>
+            <Money currency="IDR">6000000.0</Money>
+          </Charge>
+        </Distribution>
+      </ItemOut>
+    </OrderRequest>
+  </Request>
+</cXML>

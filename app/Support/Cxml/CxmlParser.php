@@ -3,6 +3,7 @@
 namespace App\Support\Cxml;
 
 use DOMDocument;
+use DOMElement;
 use DOMNode;
 use DOMXPath;
 use Illuminate\Http\Request;
@@ -151,6 +152,10 @@ final class CxmlParser
     /**
      * Normalize a ShipTo/BillTo address block.
      *
+     * Coupa sends the DTD form `<ShipTo><Address>...` while some older
+     * payloads and our simulator put `<PostalAddress>` directly under
+     * ShipTo/BillTo. Both shapes are supported.
+     *
      * @return array<string, mixed>
      */
     public static function address(DOMDocument $document, string $element, DOMNode $context): array
@@ -161,15 +166,44 @@ final class CxmlParser
             return [];
         }
 
+        $address = self::nodes($document, 'Address', $node)[0] ?? $node;
+        $postalAddress = self::nodes($document, 'PostalAddress', $address)[0] ?? null;
+        $country = self::nodes($document, 'PostalAddress/Country', $address)[0] ?? null;
+
+        $streets = [];
+
+        foreach (self::nodes($document, 'PostalAddress/Street', $address) as $street) {
+            $value = trim((string) $street->nodeValue);
+
+            if ($value !== '') {
+                $streets[] = $value;
+            }
+        }
+
         return [
-            'address_id' => $node instanceof DOMElement ? $node->getAttribute('addressID') : null,
-            'name' => self::string($document, 'PostalAddress/Name', $node),
-            'deliver_to' => self::string($document, 'PostalAddress/DeliverTo', $node),
-            'street' => self::string($document, 'PostalAddress/Street', $node),
-            'city' => self::string($document, 'PostalAddress/City', $node),
-            'state' => self::string($document, 'PostalAddress/State', $node),
-            'postal_code' => self::string($document, 'PostalAddress/PostalCode', $node),
-            'country' => self::string($document, 'PostalAddress/Country', $node),
+            'address_id' => $address instanceof DOMElement ? self::attributeFrom($address, 'addressID') : null,
+            'iso_country_code' => $address instanceof DOMElement ? self::attributeFrom($address, 'isoCountryCode') : null,
+            'name' => self::string($document, 'Name', $address)
+                ?? self::string($document, 'PostalAddress/Name', $address),
+            'deliver_to' => self::string($document, 'PostalAddress/DeliverTo', $address),
+            'street' => $streets === [] ? null : implode("\n", $streets),
+            'street_lines' => $streets,
+            'city' => self::string($document, 'PostalAddress/City', $address),
+            'state' => self::string($document, 'PostalAddress/State', $address),
+            'postal_code' => self::string($document, 'PostalAddress/PostalCode', $address),
+            'country' => self::string($document, 'PostalAddress/Country', $address),
+            'country_code' => $country instanceof DOMElement ? self::attributeFrom($country, 'isoCountryCode') : null,
+            'email' => self::string($document, 'Email', $address),
+            'postal_address_name' => $postalAddress instanceof DOMElement
+                ? self::attributeFrom($postalAddress, 'name')
+                : null,
         ];
+    }
+
+    private static function attributeFrom(DOMElement $element, string $name): ?string
+    {
+        $value = trim((string) $element->getAttribute($name));
+
+        return $value === '' ? null : $value;
     }
 }

@@ -34,43 +34,72 @@ final class CoupaOrderService
 
         $this->assertCredentials($connection, $request);
 
-        return DB::transaction(function () use ($request, $rawPayload): CoupaOrder {
-            $order = CoupaOrder::query()->updateOrCreate(
-                ['order_id' => $request->orderId],
-                [
-                    'requisition_id' => $request->requisitionId,
-                    'payload_id' => $request->payloadId,
-                    'deployment_mode' => $request->deploymentMode,
-                    'order_date' => $request->orderDate,
-                    'type' => $request->type,
-                    'status' => CoupaOrderStatus::Received,
-                    'currency' => $request->currency,
-                    'total' => $request->total,
-                    'ship_to' => $request->shipTo ?: null,
-                    'bill_to' => $request->billTo ?: null,
-                    'raw_request' => $rawPayload,
-                ],
-            );
+        return DB::transaction(function () use ($request, $rawPayload, $connection): CoupaOrder {
+            $order = CoupaOrder::query()->firstOrNew([
+                'punchout_connection_id' => $connection->id,
+                'order_id' => $request->orderId,
+            ]);
 
-            $order->lines()->delete();
+            if (! $order->exists) {
+                $order->status = CoupaOrderStatus::Received;
+            }
+
+            if ($request->type === 'cancel') {
+                $order->status = CoupaOrderStatus::Cancelled;
+            }
+
+            $order->fill([
+                'requisition_id' => $request->requisitionId,
+                'payload_id' => $request->payloadId,
+                'deployment_mode' => $connection->environment->value,
+                'order_date' => $request->orderDate,
+                'type' => $request->type,
+                'currency' => $request->currency,
+                'total' => $request->total,
+                'shipping_amount' => $request->shippingAmount,
+                'payment_terms_days' => $request->paymentTermsDays,
+                'end_user_name' => $request->endUserName,
+                'end_user_email' => $request->endUserEmail,
+                'header_extrinsics' => $request->headerExtrinsics ?: null,
+                'customer_reference' => $request->customerReference,
+                'ship_to' => $request->shipTo ?: null,
+                'bill_to' => $request->billTo ?: null,
+                'raw_request' => $rawPayload,
+            ])->save();
+
+            $lineNumbers = [];
 
             foreach ($request->lines as $line) {
-                $product = filled($line['sku'])
-                    ? Product::query()->where('sku', (string) $line['sku'])->first()
-                    : null;
+                $lineNumber = (int) $line['line_number'];
+                $lineNumbers[] = $lineNumber;
 
-                $order->lines()->create([
-                    'line_number' => (int) $line['line_number'],
-                    'product_id' => $product?->id,
-                    'sku' => $line['sku'],
-                    'description' => $line['description'],
-                    'quantity' => (float) $line['quantity'],
-                    'uom' => $line['uom'] ?? 'EA',
-                    'unit_price' => (float) $line['unit_price'],
-                    'line_total' => round((float) $line['quantity'] * (float) $line['unit_price'], 2),
-                    'unspsc' => $line['unspsc'],
-                    'confirmation_status' => CoupaLineConfirmationStatus::Pending,
-                ]);
+                $product = $this->matchProduct($line['sku']);
+
+                $order->lines()->updateOrCreate(
+                    ['line_number' => $lineNumber],
+                    [
+                        'product_id' => $product?->id,
+                        'sku' => $line['sku'],
+                        'description' => $line['description'],
+                        'quantity' => (float) $line['quantity'],
+                        'uom' => $line['uom'] ?? 'EA',
+                        'unit_price' => (float) $line['unit_price'],
+                        'line_total' => round((float) $line['quantity'] * (float) $line['unit_price'], 2),
+                        'unspsc' => $line['unspsc'],
+                        'requested_delivery_date' => $line['requested_delivery_date'],
+                        'line_type' => $line['line_type'],
+                        'external_reference' => $line['external_reference'],
+                        'distribution' => $line['distribution'] ?: null,
+                        'charge_amount' => $line['charge_amount'],
+                        'manufacturer_part_id' => $line['manufacturer_part_id'],
+                        'manufacturer_name' => $line['manufacturer_name'],
+                        'confirmation_status' => CoupaLineConfirmationStatus::Pending,
+                    ],
+                );
+            }
+
+            if ($request->type !== 'cancel') {
+                $order->lines()->whereNotIn('line_number', $lineNumbers)->delete();
             }
 
             return $order->refresh()->load('lines');
@@ -80,6 +109,17 @@ final class CoupaOrderService
     public function response(PunchoutConnection $connection): string
     {
         return OrderResponseBuilder::build($connection);
+    }
+
+    private function matchProduct(?string $sku): ?Product
+    {
+        if (blank($sku)) {
+            return null;
+        }
+
+        return Product::query()
+            ->whereRaw('lower(sku) = lower(?)', [$sku])
+            ->first();
     }
 
     private function assertCredentials(PunchoutConnection $connection, OrderRequest $request): void

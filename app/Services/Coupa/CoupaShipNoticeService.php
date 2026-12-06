@@ -60,7 +60,8 @@ final class CoupaShipNoticeService
     {
         $notice->loadMissing(['order', 'lines.orderLine']);
 
-        $connection = $this->resolver->resolveOrFail($notice->order->deployment_mode);
+        $connection = $notice->order->connection
+            ?? $this->resolver->resolveOrFail($notice->order->deployment_mode);
         $payload = ShipNoticeRequestBuilder::build($connection, $notice);
 
         $notice->forceFill([

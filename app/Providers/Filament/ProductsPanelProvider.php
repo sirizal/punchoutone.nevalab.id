@@ -33,6 +33,7 @@ class ProductsPanelProvider extends PanelProvider
             ])
             ->navigationGroups([
                 'Products',
+                'Coupa',
             ])
             ->discoverResources(in: app_path('Filament/Products/Resources'), for: 'App\Filament\Products\Resources')
             ->discoverPages(in: app_path('Filament/Products/Pages'), for: 'App\Filament\Products\Pages')
